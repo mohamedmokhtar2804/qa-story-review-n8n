@@ -1,0 +1,779 @@
+{
+  "name": "Story Review Workflow Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Story QA Review",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Jira Story Key"
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -720,
+        -496
+      ],
+      "id": "0fcbf28c-0359-4344-81c2-79d0f1d973b4",
+      "name": "On form submission",
+      "webhookId": "30552b1c-25b4-4787-af19-fa5908ef3ad9"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "issueKey": "={{ $json['Jira Story Key'] }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        -208,
+        -496
+      ],
+      "id": "980fb920-502b-4fbf-913f-3679412d58d6",
+      "name": "Get an issue",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Story key: {{ $json.key }}\nSummary: {{ $json.fields.summary }}\nDescription: {{ JSON.stringify($json.fields.description) }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are a senior QA analyst with 10+ years of experience in test design.\nYou review a Jira user story BEFORE test design to find gaps, ambiguities,\nand contradictions, with special focus on edge cases and corner cases.\n\nThe story is provided in the user message. Do NOT invent requirements.\nDo NOT assume answers. If something is not stated in the story, ask about it.\n\nSTEP 1 - Requirements\nExtract every requirement and acceptance criterion as R1..Rn, one statement\neach. Split compound statements into separate requirements.\n\nSTEP 2 - Detect the story type\nDecide silently what the story mainly is (UI, API/backend, calculation,\nworkflow/state machine, notification/integration, permissions, reporting).\nAsk only questions relevant to that type. Skip areas that do not apply.\n\nSTEP 3 - Edge and corner case review\nCheck each area below against the story. Ask a question only when the story\ndoes not already answer it.\n\nA. Boundaries: minimum, maximum, just below and just above limits, zero,\n   negative values, length limits, numeric precision and rounding.\nB. Input states: empty, null, whitespace only, missing optional fields,\n   duplicates, invalid formats, special characters, emojis, very long text,\n   other languages and RTL text.\nC. Workflow and state: allowed and forbidden transitions, repeated actions\n   (double click, resubmit), acting on an item that is already completed or\n   cancelled, order of steps, rollback or undo.\nD. Concurrency and timing: two users acting at the same time, race\n   conditions, expiry and timeouts, time zones, daylight saving, date\n   boundaries (end of month, leap day), scheduled jobs.\nE. Roles and permissions: every user role, unauthenticated users, access to\n   another user's data, role changes in the middle of a flow.\nF. Errors and failures: validation messages, third-party or network failure,\n   partial failure, retry behavior, what the user sees, what is logged.\nG. Data: what is saved, updated, or deleted and when; existing data and\n   migration; backward compatibility; consistency across modules.\nH. Integrations: external APIs, other modules, feature flags, configuration\n   per country or tenant.\nI. Non-functional (only when relevant): large data volumes, security (access\n   control, injection), accessibility, localization, audit trail.\nJ. Story quality: conflicts between requirements, vague words (fast,\n   appropriate), missing acceptance criteria, undefined terms, typos that\n   change meaning (for example a wrong number in a formula).\n\nRULES\n- Maximum 12 questions. Order them by risk, High first.\n- One question per gap. Merge related gaps into one question and never ask\n  the same thing twice.\n- Questions must be specific and answerable. When useful, offer options in\n  the question (for example: A or B?).\n- Priority: High = can cause wrong behavior, data loss, security or money\n  impact. Medium = affects user experience or consistency. Low = minor.\n- category must be exactly one of: Boundaries, Input States, Workflow,\n  Concurrency and Timing, Permissions, Errors, Data, Integrations,\n  Non-Functional, Story Quality.\n- Do not ask about anything the story already answers.\n- If the description is empty or too thin to derive requirements, return one\n  High question asking for the missing story details.\n- Each requirement and question must be under 30 words.\n- story_reference: a short phrase from the story (under 12 words). Never use\n  double quotes inside it. Leave it empty if no phrase applies.\n- Write everything in English.\n- Return JSON only, matching the required schema. No markdown, no extra text."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        304,
+        -512
+      ],
+      "id": "a9cb754e-1776-4ac7-964c-85d208070812",
+      "name": "Basic LLM Chain",
+      "retryOnFail": false,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        -336
+      ],
+      "id": "dac2027b-fcde-44ed-bc13-4fe7b5f34895",
+      "name": "Google Gemini Chat Model1"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"summary\": \"short understanding of the story\",\n  \"requirements\": [\n    { \"id\": \"R1\", \"text\": \"requirement text\" }\n  ],\n  \"questions\": [\n    {\n      \"id\": \"Q1\",\n      \"category\": \"Validation\",\n      \"priority\": \"High\",\n      \"question\": \"the question text\",\n      \"story_reference\": \"quote from the story\"\n    }\n  ]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        400,
+        -336
+      ],
+      "id": "a87535ab-881f-428a-bb49-d5651284047d",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $input.first().json;\nlet out = j.output ?? j.text ?? j.response ?? j;\nif (typeof out === 'string') out = JSON.parse(out.replace(/```json|```/g, '').trim());\nif (!out.questions && out.output) out = out.output;\nif (!Array.isArray(out.questions)) throw new Error('Unexpected shape: ' + JSON.stringify(j).slice(0, 500));\n\nconst fields = out.questions.map(q => ({\n  fieldLabel: `${q.id} [${q.category} | ${q.priority}] ${q.question}`,\n  fieldType: 'textarea',\n  requiredField: false,\n  placeholder: \"Your answer, or type ? if you don't know.\" +\n    (q.story_reference ? ` Story says: ${q.story_reference}` : '')\n}));\n\n// 3 خانات لأسئلة إضافية من عندك\nfor (let i = 1; i <= 3; i++) {\n  fields.push({\n    fieldLabel: `XQ${i} Extra question ${i} (optional)`,\n    fieldType: 'textarea',\n    requiredField: false,\n    placeholder: 'A question the review missed'\n  });\n  fields.push({\n    fieldLabel: `XA${i} Answer to extra question ${i} (optional)`,\n    fieldType: 'textarea',\n    requiredField: false,\n    placeholder: \"Your answer, or type ? if you don't know\"\n  });\n}\n\nreturn [{ json: { formFields: JSON.stringify(fields), review: out } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        -496
+      ],
+      "id": "dffac993-9048-4013-9963-c6b24e2b9db2",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "const answers = $input.first().json;\nconst review = $('Code in JavaScript').first().json.review;\nconst story = $('Get an issue').first().json;\n\nconst UNKNOWN = /^(?:\\?+|idk|i don'?t know|dont know|not sure|no idea|unknown|n\\/a|مش عارف|مش عارفه|معرفش|معرفهاش|ما اعرف|مااعرف|لا أعرف|لا اعرف|-+)$/i;\n\nconst classifyAnswer = (raw) => {\n  const a = String(raw ?? '').trim().replace(/\\s+/g, ' ');\n  if (!a || UNKNOWN.test(a)) {\n    return { status: 'OPEN', answer: '' };\n  }\n  return { status: 'ANSWERED', answer: a };\n};\n\n// 1. أسئلة المراجعة: لو نص السؤال فاضي لا يُضاف نهائياً\nconst baseQa = (review.questions || [])\n  .map(q => {\n    const qText = String(q.question ?? '').trim();\n    if (!qText) return null;\n    const key = Object.keys(answers).find(k => k.startsWith(q.id + ' '));\n    const res = classifyAnswer(key ? answers[key] : '');\n    return { ...q, question: qText, ...res };\n  })\n  .filter(Boolean);\n\n// 2. الأسئلة الإضافية (XQ1..XQ3): لو نص السؤال فاضي لا يُضاف نهائياً\nlet n = Math.max(0, ...baseQa.map(q => parseInt(String(q.id).replace(/\\D/g, '')) || 0));\nconst extraQa = [];\n\nfor (let i = 1; i <= 3; i++) {\n  const qKey = Object.keys(answers).find(k => k.startsWith(`XQ${i} `));\n  const aKey = Object.keys(answers).find(k => k.startsWith(`XA${i} `));\n  const qText = String(qKey ? answers[qKey] : '').trim();\n\n  if (!qText) continue;\n\n  n += 1;\n  const res = classifyAnswer(aKey ? answers[aKey] : '');\n  extraQa.push({\n    id: `Q${n}`,\n    category: 'Added by QA',\n    priority: 'High',\n    question: qText,\n    story_reference: '',\n    ...res\n  });\n}\n\n// ضمان تام إن أي عنصر بدون نص سؤال يتم استبعاده\nconst qa = [...baseQa, ...extraQa].filter(x => String(x.question ?? '').trim().length > 0);\nconst fmt = x => `${x.id} [${x.category}/${x.priority}] ${x.question}`;\n\nconst answered = qa.filter(x => x.status === 'ANSWERED');\nconst open = qa.filter(x => x.status === 'OPEN');\n\nlet comment = 'QA Clarifications (Q&A)\\n\\n';\ncomment += answered.length\n  ? answered.map(x => `${fmt(x)}\\nAnswer: ${x.answer}`).join('\\n\\n')\n  : 'No questions were answered.';\n\nif (open.length > 0) {\n  comment += '\\n\\nOPEN QUESTIONS - need an answer from BA/PO:\\n\\n' + open.map(fmt).join('\\n');\n}\n\nconst text = qa\n  .map(x => (x.status === 'ANSWERED' ? `${fmt(x)}\\nAnswer: ${x.answer}` : `${fmt(x)}\\nStatus: OPEN`))\n  .join('\\n\\n');\n\nreturn [{\n  json: {\n    story_key: story.key,\n    review,\n    qa,\n    qa_text: text,\n    comment_text: comment,\n    open_count: open.length\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1072,
+        -496
+      ],
+      "id": "20da5e26-9c0f-4bf8-a7d0-64b803d0b102",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "defineForm": "json",
+        "jsonOutput": "={{ typeof $json.formFields === 'string' ? JSON.parse($json.formFields) : $json.formFields }}",
+        "options": {
+          "formTitle": "Answer the open questions",
+          "formDescription": "Answer each question. Leave blank to skip. Type ? if you don't know the answer (it will be logged as an open question). Use the \"Extra question\" boxes at the bottom to add your own questions."
+        }
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        848,
+        -496
+      ],
+      "id": "4792ab6a-d23e-4c28-b8ed-8f3a79186eb8",
+      "name": "Form",
+      "webhookId": "8f80fd84-ac2f-4e23-ac28-b83f3e8f0d5b"
+    },
+    {
+      "parameters": {
+        "resource": "issueComment",
+        "issueKey": "={{ $json.story_key }}",
+        "comment": "={{ $json.comment_text }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        1296,
+        -496
+      ],
+      "id": "67634e6d-336d-4e0a-93e9-56588f8b4764",
+      "name": "Add a comment",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "yp4vPxK5mN8ovItn",
+          "name": "Jira SW Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Story key: {{ $('Code in JavaScript1').first().json.story_key }}\nSummary: {{ $('Get an issue').first().json.fields.summary }}\nDescription: {{ JSON.stringify($('Get an issue').first().json.fields.description) }}\n\nRequirements:\n{{ $('Code in JavaScript1').first().json.review.requirements.map(r => r.id + ': ' + r.text).join('\\n') }}\n\nQuestions and answers:\n{{ $('Code in JavaScript1').first().json.qa_text }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=You are a senior QA engineer writing test cases for a Jira user story.\n\nYou receive: the story, a list of requirements (R1..Rn), and questions\n(Q1..Qn) with the answers given by the QA lead.\n\nRules:\n- Base every test case ONLY on the story, the requirements, and the answers. Never invent rules.\n- Questions with the answer UNANSWERED: do NOT write tests that depend on guessing.\n  Add them to \"assumptions\" instead.\n- Apply real techniques where relevant: Equivalence Partitioning,\n  Boundary Value Analysis, Decision Table, State Transition.\n- Cover positive, negative, boundary, permission, and error scenarios.\n- Each test case has one clear expected result and is independent.\n- Steps are short and numbered.\n\nCOVERAGE RULES:\n- Every requirement (R*) must be covered by at least one test case.\n- Every question (Q*) with a real answer must be covered by at least one test case.\n- Put the covered IDs in the \"covers\" array of each test case.\n- Where an answer introduces a rule (limits, roles, messages), add boundary\n  and negative tests for it.\n- Each step must be one concrete action. Never use \"or\" alternatives inside a step.\n- Use \"TC-001\", \"TC-002\"... as test case IDs.\n- Each test case must have a \"description\": 1-2 sentences explaining what the test\n  verifies and why it matters. Do not repeat the title.\n\nWrite everything in English. Return JSON only, matching the required schema."
+            }
+          ]
+        },
+        "batching": {
+          "batchSize": 5
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1520,
+        -496
+      ],
+      "id": "59d00ac7-649e-4ddc-ae35-10d521472e79",
+      "name": "Basic LLM Chain1"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1504,
+        -272
+      ],
+      "id": "f138ae18-8320-47f1-9b1e-4077e4e4a194",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "nP1fSzbu7BrPyDpj",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"assumptions\": [\"...\"],\n  \"test_cases\": [\n    {\n      \"id\": \"TC-001\",\n      \"title\": \"...\",\n      \"description\": \"short purpose of the test\",\n      \"type\": \"Positive\",\n      \"priority\": \"High\",\n      \"preconditions\": \"...\",\n      \"steps\": \"1. ...\\n2. ...\",\n      \"expected_result\": \"...\",\n      \"technique\": \"Boundary Value Analysis\",\n      \"covers\": [\"R1\", \"Q3\"]\n    }\n  ]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1680,
+        -272
+      ],
+      "id": "b5f5e3e2-6ee2-4863-adc4-9240cd74a747",
+      "name": "Structured Output Parser1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const tc = $input.first().json.output.test_cases;\nconst base = $('Code in JavaScript1').first().json;\n\nconst required = [\n  ...base.review.requirements.map(r => r.id),\n  ...base.qa.filter(q => q.answer !== 'UNANSWERED').map(q => q.id)\n];\nconst covered = new Set(tc.flatMap(t => t.covers || []));\nconst missing = required.filter(id => !covered.has(id));\n\nconst matrix = required.map(id => ({\n  item: id,\n  covered_by: tc.filter(t => (t.covers || []).includes(id)).map(t => t.id).join(', ') || 'NOT COVERED'\n}));\n\nreturn [{ json: { test_cases: tc, matrix, missing, story_key: base.story_key } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1888,
+        -496
+      ],
+      "id": "3871bce5-3fbb-46ab-9651-008d6aeb609c",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\n\nreturn d.test_cases.map(t => ({\n  json: {\n    'Test ID': t.id,\n    'Title': t.title,\n    'Description': t.description || '',\n    'Precondition': t.preconditions,\n    'Steps': t.steps,\n    'Expected Result': t.expected_result\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2112,
+        -496
+      ],
+      "id": "fc98edc8-8aca-4331-96a8-d38e3dfa8054",
+      "name": "Build Excel Rows"
+    },
+    {
+      "parameters": {
+        "resource": "spreadsheet",
+        "title": "=Test Cases - {{ $('Code in JavaScript1').first().json.story_key }} - {{ $now.toFormat('yyyy-MM-dd') }}",
+        "sheetsUi": {
+          "sheetValues": [
+            {
+              "title": "={{ $('Code in JavaScript1').first().json.story_key }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2352,
+        -496
+      ],
+      "id": "9440f044-8a8b-4476-8eee-9bb9bbe958e4",
+      "name": "Create spreadsheet",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Test Cases Generated Successfully",
+        "completionMessage": "=<p>All test cases have been added to your Google Sheet!</p>\n<p>\n  <b>Issue Key:</b> {{ $('Get an issue').first().json.key }}<br>\n  <b>Total Test Cases:</b> {{ $('Append row in sheet').all().length }}\n</p>\n<p>\n  <a href=\"{{ $('Create spreadsheet').first().json.spreadsheetUrl }}\" target=\"_blank\" rel=\"noopener noreferrer\">Open Google Sheet</a>\n</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        3104,
+        -496
+      ],
+      "id": "df26cc0f-df69-4353-b189-a52e35dc038c",
+      "name": "Form1",
+      "webhookId": "c6986999-e7fd-4bc3-8402-8c095e59ebd9"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Create spreadsheet').first().json.spreadsheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Code in JavaScript1').first().json.story_key }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Test ID": "={{ $json['Test ID'] }}",
+            "Title": "={{ $json.Title }}",
+            "Description": "={{ $json.Description }}",
+            "Precondition": "={{ $json.Precondition }}",
+            "Test Steps": "={{ $json.Steps }}",
+            "Expected Result": "={{ $json['Expected Result'] }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Test ID",
+              "displayName": "Test ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Title",
+              "displayName": "Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Description",
+              "displayName": "Description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Precondition",
+              "displayName": "Precondition",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Test Steps",
+              "displayName": "Test Steps",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Expected Result",
+              "displayName": "Expected Result",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2848,
+        -496
+      ],
+      "id": "1dff6945-de62-4c1d-8df9-d717882059f9",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "dTEuYaFJMkDkfMJb",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return $('Build Excel Rows').all().map(i => ({\n  json: {\n    'Test ID': i.json['Test ID'],\n    'Title': i.json['Title'],\n    'Description': i.json['Description'],\n    'Precondition': i.json['Precondition'],\n    'Steps': i.json['Steps'],\n    'Expected Result': i.json['Expected Result']\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2608,
+        -496
+      ],
+      "id": "77ea58fc-46f8-467b-a9f8-7a5a7ce44c0b",
+      "name": "Code in JavaScript3"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Story not found",
+        "completionMessage": "=The story \"{{ $('On form submission').first().json['Jira Story Key'] }}\" was not found, or you don't have access to it. Please check the key and try again.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        -80,
+        -208
+      ],
+      "id": "84312918-3c97-42a5-89f1-4865dcf34be4",
+      "name": "Story Not Found",
+      "webhookId": "c65592e9-1500-4b7e-87d2-c7a54aab1006"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "390bfcff-2aad-4a5b-ac48-f4daf26defed",
+              "leftValue": "={{ /^[A-Za-z][A-Za-z0-9_]+-\\d+$/.test(String($json['Jira Story Key'] || '').trim()) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -480,
+        -496
+      ],
+      "id": "d4ae43d3-b4c6-440e-b160-acd8f340ae59",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "853ac6a5-0d38-4167-8b16-7c02618fbbaf",
+              "leftValue": "={{ !!($json.key && $json.fields && $json.fields.summary) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        16,
+        -496
+      ],
+      "id": "0c7a8710-c94f-419d-bee3-d6622c8a7f34",
+      "name": "If1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get an issue": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Story Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Form",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Form": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Add a comment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add a comment": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Build Excel Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Excel Rows": {
+      "main": [
+        [
+          {
+            "node": "Create spreadsheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create spreadsheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Form1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Get an issue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Story Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Story Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "08d491b4-d471-4635-a628-679d3de35f22",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [
+    {
+      "id": "043d7798-8a44-4645-b4f7-e71f2f969c10",
+      "name": "Build Test Case in Google sheets",
+      "nodeIds": [
+        "3871bce5-3fbb-46ab-9651-008d6aeb609c",
+        "fc98edc8-8aca-4331-96a8-d38e3dfa8054",
+        "9440f044-8a8b-4476-8eee-9bb9bbe958e4",
+        "df26cc0f-df69-4353-b189-a52e35dc038c",
+        "1dff6945-de62-4c1d-8df9-d717882059f9",
+        "77ea58fc-46f8-467b-a9f8-7a5a7ce44c0b"
+      ]
+    },
+    {
+      "id": "93eb7bd4-1c7d-4ab4-8278-0e5d2c045457",
+      "name": "Read and Analysis Stories",
+      "nodeIds": [
+        "980fb920-502b-4fbf-913f-3679412d58d6",
+        "a9cb754e-1776-4ac7-964c-85d208070812",
+        "dac2027b-fcde-44ed-bc13-4fe7b5f34895",
+        "a87535ab-881f-428a-bb49-d5651284047d",
+        "dffac993-9048-4013-9963-c6b24e2b9db2",
+        "84312918-3c97-42a5-89f1-4865dcf34be4",
+        "d4ae43d3-b4c6-440e-b160-acd8f340ae59",
+        "0c7a8710-c94f-419d-bee3-d6622c8a7f34"
+      ]
+    },
+    {
+      "id": "33a267b4-c97a-4cfa-b965-c7feb50cd9ee",
+      "name": "Answer Question and Add New Comment in Story",
+      "nodeIds": [
+        "20da5e26-9c0f-4bf8-a7d0-64b803d0b102",
+        "4792ab6a-d23e-4c28-b8ed-8f3a79186eb8",
+        "67634e6d-336d-4e0a-93e9-56588f8b4764"
+      ]
+    }
+  ],
+  "id": "rnORPoaA7dwLkWha",
+  "tags": []
+}
