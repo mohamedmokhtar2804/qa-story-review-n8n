@@ -1,4 +1,4 @@
-# AI Story Review & Test Case Generator (n8n)
+<img width="945" height="382" alt="image" src="https://github.com/user-attachments/assets/adfe8414-d7f0-44df-9198-4fe13cd93fd9" /># AI Story Review & Test Case Generator (n8n)
 
 An n8n workflow that reviews a Jira story, asks about missing edge cases,
 saves the answers as a Jira comment, and generates test cases with a
@@ -11,6 +11,12 @@ coverage check, exported to Google Sheets.
 4. Q&A is saved as a comment on the story
 5. Test cases are generated and checked for coverage
 6. Result is saved to a Google Sheet
+7. <img width="945" height="382" alt="image" src="https://github.com/user-attachments/assets/db208915-9b5b-4965-87aa-de5ac812a322" />
+<img width="647" height="322" alt="image" src="https://github.com/user-attachments/assets/3ca35422-fa74-4551-b946-578d1131334c" />
+<img width="907" height="256" alt="image" src="https://github.com/user-attachments/assets/5f7dadca-f8a3-49cd-8903-254670447edc" />
+<img width="1292" height="271" alt="image" src="https://github.com/user-attachments/assets/492a3a19-73c2-46c4-a0ac-d43daacc1fac" />
+
+
 
 ## Requirements
 - n8n (tested on version 2.47.7, self-hosted)
